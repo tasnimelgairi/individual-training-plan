@@ -1,0 +1,9 @@
+pip install virtualenv
+
+python -m venv venv
+
+venv\Scripts\activate
+
+pip install pandas requests openpyxl
+
+pip freeze > requirements.txt
