@@ -194,11 +194,11 @@ main,
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            padding: 4px 10px;
+            padding: 10px 20px;
             border-radius: 999px;
             background: #eaf4fb;
             color: var(--brand-dark);
-            font-size: 14px;
+            font-size: 16px;
             font-weight: 600;
             margin-left: auto;
             white-space: nowrap;
@@ -570,4 +570,165 @@ main,
 
 .modal-overlay.show{
     display:flex;
+}
+
+input::placeholder {
+    color: #9CA3AF;
+    opacity: 1;
+    font-size: 13px;
+}
+
+/* Progress Dashboard */
+.progress-dashboard {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+    padding: 22px;
+    background: #ffffff;
+    border-radius: 16px;
+}
+
+/* Individual Progress Card */
+.progress-dashboard .progress-item {
+    padding: 20px;
+    background: #f8fafc;
+    border: 1px solid #e8edf3;
+    border-radius: 12px;
+    transition: all 0.25s ease;
+}
+
+.progress-dashboard .progress-item:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 18px rgba(0, 70, 120, 0.08);
+}
+
+/* Progress Information */
+.progress-dashboard .progress-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.progress-dashboard .progress-label {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1e293b;
+}
+
+.progress-dashboard .progress-description {
+    font-size: 12px;
+    color: #94a3b8;
+    margin: 6px 0 0;
+}
+
+/* Percentage */
+.progress-dashboard .progress-value {
+    font-size: 22px;
+    font-weight: 700;
+    color: #0b4778;
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* Progress Track */
+.progress-dashboard .progress-track {
+    height: 8px;
+    background: #e5eaf0;
+    border-radius: 20px;
+    overflow: hidden;
+}
+
+/* Colors */
+.progress-dashboard .overall-bar {
+    background: linear-gradient(90deg, #0070ad, #12abdb);
+}
+
+.progress-dashboard .aclh-bar {
+    background: linear-gradient(90deg, #008c95, #20c5bb);
+}
+
+.progress-dashboard .mandatory-bar {
+    background: linear-gradient(90deg, #6554c0, #9b8afb);
+}
+
+/* Target Achieved Badge */
+.progress-dashboard .progress-badge {
+    display: block;
+    width: fit-content;
+    margin: 5px 0 0 auto;
+    padding: 4px 8px;
+    background: #dcfce7;
+    color: #15803d;
+    font-size: 10px;
+    font-weight: 600;
+    border-radius: 20px;
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+    .progress-dashboard {
+        grid-template-columns: 1fr;
+    }
+}
+
+.btn-download-ppt {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 18px;
+    background: #0070ad;
+    color: white;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: 0.2s ease;
+}
+
+.btn-download-ppt:hover {
+    background: #005b8f;
+    color: white;
+}
+
+.progress-dashboard .progress-track {
+    width: 100%;
+    height: 8px;
+    background: #e5eaf0;
+    border-radius: 20px;
+    overflow: hidden;
+}
+
+.progress-dashboard .progress-bar {
+    height: 100%;
+    border-radius: 20px;
+    transition: width 0.5s ease;
+}
+
+.progress-dashboard .overall-bar {
+    background: linear-gradient(90deg, #0070ad, #12abdb);
+}
+
+/* Export PPT - Orange cuivré */
+.btn-download-ppt.btn-ppt {
+    background: #C76B29;
+    color: #FFFFFF;
+    border: none;
+}
+
+.btn-download-ppt.btn-ppt:hover {
+    background: #A6531D;
+}
+
+/* Export PDF - Rouge bordeaux */
+.btn-download-ppt.btn-pdf {
+    background: #A63A44;
+    color: #FFFFFF;
+    border: none;
+}
+
+.btn-download-ppt.btn-pdf:hover {
+    background: #842B34;
 }
