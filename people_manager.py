@@ -1,7 +1,7 @@
 from pathlib import Path
 from openpyxl import load_workbook
 from collections import Counter
-
+from functools import lru_cache
 
 SHAREPOINT_FOLDER = Path(
     r"C:\Users\taelgair\Capgemini\Individual Training Plan - Individual training plan"
@@ -13,15 +13,8 @@ FICHIER_MAPPING = (
 
 FEUILLE_MAPPING = "Effectif Total"
 
-def chercher_consultants_manager(email_manager):
-
-    consultants = []
-
-    email_manager = str(email_manager).strip().lower()
-
-    if not FICHIER_MAPPING.exists():
-        print("Fichier introuvable :", FICHIER_MAPPING)
-        return consultants
+@lru_cache(maxsize=2)
+def charger_mapping_cache(modification):
 
     wb = load_workbook(
         FICHIER_MAPPING,
@@ -30,52 +23,73 @@ def chercher_consultants_manager(email_manager):
     )
 
     try:
-
         ws = wb[FEUILLE_MAPPING]
 
-        # Parcourir toutes les lignes
+        mapping = {}
+
         for row in ws.iter_rows(
             min_row=2,
             values_only=True
         ):
 
-            # Colonne H : People Manager mail
             manager_email = str(
                 row[7] or ""
             ).strip().lower()
 
-            # Comparer les emails
-            if manager_email == email_manager:
+            if not manager_email:
+                continue
 
-                consultants.append({
+            consultant = {
+                "ggid": row[0],
+                "email": row[1],
+                "grade": row[2],
+                "name": row[4],
+                "job_title": row[5],
+                "people_manager": row[6],
+                "department": row[8]
+            }
 
-                    # Colonne A
-                    "ggid": row[0],
+            mapping.setdefault(
+                manager_email, []
+            ).append(consultant)
 
-                    # Colonne B
-                    "email": row[1],
-
-                    # Colonne C
-                    "grade": row[2],
-
-                    # Colonne E
-                    "name": row[4],
-
-                    # Colonne F
-                    "job_title": row[5],
-
-                    # Colonne G
-                    "people_manager": row[6],
-
-                    # Colonne I
-                    "department": row[8]
-
-                })
-
-        return consultants
+        return mapping
 
     finally:
         wb.close()
+
+
+def chercher_consultants_manager(email_manager):
+
+    email_manager = str(
+        email_manager
+    ).strip().lower()
+
+    if not FICHIER_MAPPING.exists():
+        print(
+            "Fichier Mapping introuvable :",
+            FICHIER_MAPPING
+        )
+        return []
+
+    modification = FICHIER_MAPPING.stat().st_mtime_ns
+
+    mapping = charger_mapping_cache(modification)
+
+    return mapping.get(email_manager, [])
+
+
+def est_people_manager(email):
+
+    email = str(email).strip().lower()
+
+    if not email:
+        return False
+
+    consultants = chercher_consultants_manager(email)
+
+    return len(consultants) > 0
+
 
 def chercher_dans_training_plan(consultants):
 
@@ -296,3 +310,4 @@ if __name__ == "__main__":
     else:
 
         print("Aucun consultant rattaché à cet email.")
+

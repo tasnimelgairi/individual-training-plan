@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Team · Individual Training Plan</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+
+    <style>
+        .mgr-page {
+            --brand: #0070ad;
+            --brand-600: #005a8c;
+            --brand-700: #00436a;
+            --brand-100: #e0effa;
+            --accent: #12abdb;
+            --ink-900: #0b1626;
+            --ink-700: #334155;
+            --ink-500: #64748b;
+            --ink-400: #94a3b8;
+            --line: #e4e9f1;
+            --line-soft: #f1f5f9;
+            --ok: #059669;
+            --ok-bg: #d1fae5;
+            --warn: #b45309;
+            --warn-bg: #fef3c7;
+            --danger: #be123c;
+            --danger-bg: #ffe4e6;
+            --idle: #475569;
+            --idle-bg: #e2e8f0;
+            --violet: #7c3aed;
+            --green: #16a34a;
+
+            min-height: 100vh;
+            background: #f5f7fb;
+            color: var(--ink-900);
+            font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+            padding-bottom: 48px;
+        }
+        .mgr-page *, .mgr-page *::before, .mgr-page *::after { box-sizing: border-box; }
+
+        .mgr-wrap {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 28px 28px 0;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* ---------- En-tête de page ---------- */
+        .mgr-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        .mgr-head h1 {
+            font-size: 26px;
+            font-weight: 700;
+            letter-spacing: -.03em;
+        }
+        .mgr-head p {
+            color: var(--ink-500);
+            font-size: 13.5px;
+            margin-top: 2px;
+        }
+        .mgr-manager-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            border-radius: 999px;
+            background: #fff;
+            border: 1px solid var(--line);
+            color: var(--ink-700);
+            font-size: 12.5px;
+            font-weight: 600;
+            box-shadow: 0 1px 2px rgba(11,22,38,.04);
+        }
+        .mgr-manager-tag i { color: var(--brand); }
+
+        /* ---------- Cartes ---------- */
+        .mgr-card {
+            background: #fff;
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            box-shadow: 0 1px 2px rgba(11,22,38,.05);
+            padding: 22px 24px;
+        }
+        .mgr-card-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: -.01em;
+        }
+        .mgr-card-title i {
+            width: 30px;
+            height: 30px;
+            border-radius: 9px;
+            background: var(--brand-100);
+            color: var(--brand);
+            display: grid;
+            place-items: center;
+            font-size: 12.5px;
+        }
+
+        /* ---------- KPI équipe ---------- */
+        .mgr-kpis {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+        }
+        .mgr-kpi {
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 20px 22px;
+        }
+        .mgr-kpi::after {
+            content: "";
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%;
+            height: 3px;
+            background: var(--kpi-color, var(--brand));
+        }
+        .mgr-kpi-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 13px;
+            display: grid;
+            place-items: center;
+            font-size: 16px;
+            flex-shrink: 0;
+            background: var(--kpi-bg, var(--brand-100));
+            color: var(--kpi-color, var(--brand));
+        }
+        .mgr-kpi-label {
+            font-size: 12px;
+            color: var(--ink-500);
+            font-weight: 500;
+        }
+        .mgr-kpi-value {
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: -.03em;
+            line-height: 1.15;
+            color: var(--kpi-color, var(--ink-900));
+        }
+        .mgr-kpi-sub {
+            font-size: 11.5px;
+            color: var(--ink-400);
+        }
+
+        /* ---------- Répartition des statuts ---------- */
+        .mgr-split {
+            display: grid;
+            grid-template-columns: 1.4fr 1fr;
+            gap: 20px;
+        }
+        .mgr-split-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px;
+        }
+        .mgr-muted { color: var(--ink-500); font-size: 12.5px; }
+
+        .mgr-stack {
+            display: flex;
+            height: 14px;
+            border-radius: 999px;
+            overflow: hidden;
+            background: var(--line-soft);
+            margin-bottom: 18px;
+        }
+        .mgr-stack span { height: 100%; transition: width .6s ease; }
+        .seg-done { background: linear-gradient(90deg, #10b981, var(--ok)); }
+        .seg-progress { background: linear-gradient(90deg, #fbbf24, #f59e0b); }
+        .seg-idle { background: #cbd5e1; }
+        .seg-none { background: #e2e8f0; }
+
+        .mgr-legend {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+        }
+        .mgr-legend-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: var(--line-soft);
+        }
+        .mgr-legend-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 12.5px;
+            color: var(--ink-700);
+            font-weight: 500;
+        }
+        .mgr-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+        }
+        .mgr-legend-num {
+            font-weight: 700;
+            font-size: 15px;
+        }
+
+        /* ---------- Points d'attention ---------- */
+        .mgr-alerts {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .mgr-alert {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            border: 1px solid var(--line);
+        }
+        .mgr-alert-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+            flex-shrink: 0;
+        }
+        .mgr-alert strong { font-size: 13.5px; display: block; }
+        .mgr-alert span { font-size: 12px; color: var(--ink-500); }
+        .alert-warn .mgr-alert-icon { background: var(--warn-bg); color: var(--warn); }
+        .alert-ok .mgr-alert-icon { background: var(--ok-bg); color: var(--ok); }
+        .alert-info .mgr-alert-icon { background: var(--brand-100); color: var(--brand); }
+
+        /* ---------- Liste de l'équipe ---------- */
+        .mgr-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+        .mgr-chips {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .mgr-chip {
+            border: 1px solid var(--line);
+            background: #fff;
+            color: var(--ink-700);
+            padding: 7px 13px;
+            border-radius: 999px;
+            font: inherit;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all .15s;
+        }
+        .mgr-chip:hover { border-color: var(--brand); color: var(--brand); }
+        .mgr-chip.active {
+            background: var(--ink-900);
+            border-color: var(--ink-900);
+            color: #fff;
+        }
+        .mgr-search {
+            position: relative;
+        }
+        .mgr-search i {
+            position: absolute;
+            left: 13px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--ink-400);
+            font-size: 12px;
+        }
+        .mgr-search input {
+            height: 40px;
+            width: 280px;
+            padding: 0 14px 0 36px;
+            border: 1px solid transparent;
+            border-radius: 10px;
+            background: var(--line-soft);
+            font: inherit;
+            font-size: 13px;
+            color: var(--ink-900);
+            transition: all .2s;
+        }
+        .mgr-search input:focus {
+            outline: none;
+            background: #fff;
+            border-color: var(--brand);
+            box-shadow: 0 0 0 4px rgba(0,112,173,.12);
+        }
+
+        .mgr-table-wrap {
+            overflow-x: auto;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+        }
+        table.manager-table {
+            width: 100%;
+            min-width: 960px;
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+        .manager-table thead th {
+            position: sticky;
+            top: 0;
+            background: #f8fafc;
+            text-align: left;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            color: var(--ink-500);
+            font-weight: 600;
+            padding: 13px 16px;
+            border-bottom: 1px solid var(--line);
+            white-space: nowrap;
+        }
+        .manager-table td {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--line-soft);
+            vertical-align: middle;
+            color: var(--ink-700);
+            font-size: 13px;
+        }
+        .manager-table tbody tr:last-child td { border-bottom: 0; }
+        .manager-table tbody tr { transition: background .15s; }
+        .manager-table tbody tr:hover { background: #f7fbfe; }
+
+        .member {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .member-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 11px;
+            background: linear-gradient(135deg, var(--accent), var(--brand));
+            color: #fff;
+            display: grid;
+            place-items: center;
+            font-weight: 700;
+            font-size: 13px;
+            text-transform: uppercase;
+            flex-shrink: 0;
+        }
+        .member-name {
+            font-weight: 600;
+            color: var(--ink-900);
+            text-transform: capitalize;
+        }
+        .col-training { font-weight: 600; color: var(--ink-900); }
+
+        .manager-progress {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-width: 140px;
+        }
+        .manager-progress strong {
+            font-size: 13px;
+            color: var(--ink-900);
+            font-variant-numeric: tabular-nums;
+        }
+        .progress-track {
+            height: 7px;
+            background: var(--line-soft);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+        .progress-bar {
+            height: 100%;
+            border-radius: 999px;
+            transition: width .6s ease;
+        }
+        .overall-bar { background: linear-gradient(90deg, var(--accent), var(--brand)); }
+        .aclh-bar {
+            width: var(--progress-width, 0%);
+            background: linear-gradient(90deg, #10b981, var(--ok));
+        }
+        .mandatory-bar { background: linear-gradient(90deg, #8b5cf6, #6366f1); }
+
+        .status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 11px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .status::before {
+            content: "";
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+        .status-done { background: var(--ok-bg); color: var(--ok); }
+        .status-assigned { background: var(--warn-bg); color: var(--warn); }
+        .status-na { background: var(--idle-bg); color: var(--idle); }
+
+        .manager-details-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 7px 13px;
+            border-radius: 9px;
+            background: var(--brand-100);
+            color: var(--brand-700);
+            font-size: 12.5px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background .2s, color .2s;
+            white-space: nowrap;
+        }
+        .manager-details-btn:hover { background: var(--brand); color: #fff; }
+
+        .mgr-empty {
+            text-align: center;
+            padding: 48px 20px;
+            color: var(--ink-500);
+            display: none;
+        }
+        .mgr-empty.show { display: block; }
+
+        .mgr-no-data {
+            text-align: center;
+            padding: 56px 20px;
+            color: var(--ink-500);
+        }
+        .mgr-no-data i {
+            font-size: 34px;
+            color: var(--brand);
+            opacity: .5;
+            margin-bottom: 12px;
+        }
+
+        @media (max-width: 900px) {
+            .mgr-split { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 720px) {
+            .mgr-wrap { padding: 20px 16px 0; }
+            .mgr-search, .mgr-search input { width: 100%; }
+            .mgr-toolbar { flex-direction: column; align-items: stretch; }
+            .mgr-card { padding: 18px; }
+        }
+    </style>
+</head>
+
+<body>
+{% include 'header.html' %}
+
+{% set n = consultants|length %}
+{% set completed = consultants|selectattr('status', 'equalto', 'Completed')|list|length %}
+{% set in_progress = consultants|selectattr('status', 'equalto', 'In Progress')|list|length %}
+{% set not_started = consultants|selectattr('status', 'equalto', 'Not Started')|list|length %}
+{% set no_training = n - completed - in_progress - not_started %}
+
+{% set avg_training = ((consultants|sum(attribute='training_pct')) / n) | round(1) if n else 0 %}
+{% set avg_aclh = ((consultants|sum(attribute='aclh_pct')) / n) | round(1) if n else 0 %}
+{% set avg_mandatory = ((consultants|sum(attribute='mandatory_pct')) / n) | round(1) if n else 0 %}
+
+{% set total_formations = consultants|sum(attribute='total') %}
+{% set total_done = consultants|sum(attribute='done') %}
+{% set aclh_reached = consultants|selectattr('aclh_pct', 'ge', 100)|list|length %}
+{% set to_follow = consultants|selectattr('mandatory_pct', 'lt', 50)|list|length %}
+
+<div class="mgr-page">
+<main class="mgr-wrap">
+
+    <div class="mgr-head">
+        <div>
+            <h1>My Team</h1>
+            <p>Suivi de la formation et de l'ACLH de vos collaborateurs</p>
+        </div>
+        <span class="mgr-manager-tag">
+            <i class="fa-solid fa-user-tie"></i>
+            {{ session.get('email', '') }}
+        </span>
+    </div>
+
+    {% if n == 0 %}
+
+    <div class="mgr-card mgr-no-data">
+        <i class="fa-solid fa-users-slash"></i>
+        <h3>Aucun collaborateur trouvé</h3>
+        <p>Aucun membre d'équipe n'est associé à votre compte.</p>
+    </div>
+
+    {% else %}
+
+    <section class="mgr-kpis">
+
+        <div class="mgr-card mgr-kpi" style="--kpi-color:#0070ad; --kpi-bg:#e0effa;">
+            <div class="mgr-kpi-icon"><i class="fa-solid fa-users"></i></div>
+            <div>
+                <p class="mgr-kpi-label">Team members</p>
+                <p class="mgr-kpi-value">{{ n }}</p>
+                <p class="mgr-kpi-sub">{{ total_done }} / {{ total_formations }} formations terminées</p>
+            </div>
+        </div>
+
+        <div class="mgr-card mgr-kpi" style="--kpi-color:#0891b2; --kpi-bg:#cffafe;">
+            <div class="mgr-kpi-icon"><i class="fa-solid fa-chart-line"></i></div>
+            <div>
+                <p class="mgr-kpi-label">Avg. training completion</p>
+                <p class="mgr-kpi-value">{{ avg_training }}%</p>
+                <p class="mgr-kpi-sub">Moyenne de l'équipe</p>
+            </div>
+        </div>
+
+        <div class="mgr-card mgr-kpi" style="--kpi-color:#16a34a; --kpi-bg:#dcfce7;">
+            <div class="mgr-kpi-icon"><i class="fa-solid fa-bullseye"></i></div>
+            <div>
+                <p class="mgr-kpi-label">Avg. ACLH progress</p>
+                <p class="mgr-kpi-value">{{ avg_aclh }}%</p>
+                <p class="mgr-kpi-sub">{{ aclh_reached }} membre(s) ayant atteint l'objectif</p>
+            </div>
+        </div>
+
+        <div class="mgr-card mgr-kpi" style="--kpi-color:#7c3aed; --kpi-bg:#ede9fe;">
+            <div class="mgr-kpi-icon"><i class="fa-solid fa-shield-halved"></i></div>
+            <div>
+                <p class="mgr-kpi-label">Avg. mandatory training</p>
+                <p class="mgr-kpi-value">{{ avg_mandatory }}%</p>
+                <p class="mgr-kpi-sub">Conformité obligatoire</p>
+            </div>
+        </div>
+
+    </section>
+
+    <section class="mgr-split">
+
+        <div class="mgr-card">
+            <div class="mgr-split-head">
+                <div class="mgr-card-title">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    Répartition des statuts
+                </div>
+                <span class="mgr-muted">{{ n }} collaborateur(s)</span>
+            </div>
+
+            <div class="mgr-stack">
+                {% if completed %}<span class="seg-done" style="width: {{ completed * 100 / n }}%;"></span>{% endif %}
+                {% if in_progress %}<span class="seg-progress" style="width: {{ in_progress * 100 / n }}%;"></span>{% endif %}
+                {% if not_started %}<span class="seg-idle" style="width: {{ not_started * 100 / n }}%;"></span>{% endif %}
+                {% if no_training %}<span class="seg-none" style="width: {{ no_training * 100 / n }}%;"></span>{% endif %}
+            </div>
+
+            <div class="mgr-legend">
+                <div class="mgr-legend-item">
+                    <div class="mgr-legend-left"><span class="mgr-dot" style="background:var(--ok);"></span>Completed</div>
+                    <span class="mgr-legend-num" style="color:var(--ok);">{{ completed }}</span>
+                </div>
+                <div class="mgr-legend-item">
+                    <div class="mgr-legend-left"><span class="mgr-dot" style="background:#f59e0b;"></span>In Progress</div>
+                    <span class="mgr-legend-num" style="color:var(--warn);">{{ in_progress }}</span>
+                </div>
+                <div class="mgr-legend-item">
+                    <div class="mgr-legend-left"><span class="mgr-dot" style="background:#94a3b8;"></span>Not Started</div>
+                    <span class="mgr-legend-num" style="color:var(--idle);">{{ not_started }}</span>
+                </div>
+                <div class="mgr-legend-item">
+                    <div class="mgr-legend-left"><span class="mgr-dot" style="background:#cbd5e1;"></span>No Trainings</div>
+                    <span class="mgr-legend-num" style="color:var(--ink-500);">{{ no_training }}</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="mgr-card">
+            <div class="mgr-split-head">
+                <div class="mgr-card-title">
+                    <i class="fa-solid fa-bell"></i>
+                    Points d'attention
+                </div>
+            </div>
+
+            <div class="mgr-alerts">
+                <div class="mgr-alert {{ 'alert-warn' if to_follow else 'alert-ok' }}">
+                    <div class="mgr-alert-icon">
+                        <i class="fa-solid {{ 'fa-triangle-exclamation' if to_follow else 'fa-check' }}"></i>
+                    </div>
+                    <div>
+                        <strong>{{ to_follow }} à relancer</strong>
+                        <span>Moins de 50% de formations obligatoires</span>
+                    </div>
+                </div>
+
+                <div class="mgr-alert {{ 'alert-warn' if not_started else 'alert-ok' }}">
+                    <div class="mgr-alert-icon">
+                        <i class="fa-solid {{ 'fa-hourglass-start' if not_started else 'fa-check' }}"></i>
+                    </div>
+                    <div>
+                        <strong>{{ not_started }} non démarré(s)</strong>
+                        <span>Aucune formation terminée à ce jour</span>
+                    </div>
+                </div>
+
+                <div class="mgr-alert alert-info">
+                    <div class="mgr-alert-icon">
+                        <i class="fa-solid fa-trophy"></i>
+                    </div>
+                    <div>
+                        <strong>{{ aclh_reached }} objectif(s) ACLH atteint(s)</strong>
+                        <span>Cible ACLH de 100% ou plus</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </section>
+
+    <section class="mgr-card">
+
+        <div class="mgr-toolbar">
+            <div class="mgr-chips" role="group" aria-label="Filtrer par statut">
+                <button class="mgr-chip active" onclick="setStatus(this, 'all')">All ({{ n }})</button>
+                <button class="mgr-chip" onclick="setStatus(this, 'Completed')">Completed ({{ completed }})</button>
+                <button class="mgr-chip" onclick="setStatus(this, 'In Progress')">In Progress ({{ in_progress }})</button>
+                <button class="mgr-chip" onclick="setStatus(this, 'Not Started')">Not Started ({{ not_started }})</button>
+            </div>
+
+            <div class="mgr-search">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input
+                    type="text"
+                    id="tableSearch"
+                    placeholder="Rechercher un collaborateur..."
+                    onkeyup="applyFilters()">
+            </div>
+        </div>
+
+        <div class="mgr-table-wrap">
+            <table class="manager-table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Training Completion</th>
+                        <th>ACLH Progress</th>
+                        <th>Mandatory Training</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                {% for consultant in consultants %}
+                    <tr data-status="{{ consultant.status }}">
+
+                        <td>
+                            <div class="member">
+                                <div class="member-avatar">{{ consultant.name[:1] }}</div>
+                                <span class="member-name">{{ consultant.name }}</span>
+                            </div>
+                        </td>
+
+                        <td>{{ consultant.email }}</td>
+
+                        <td>
+                            <div class="manager-progress">
+                                <strong>{{ consultant.training_pct }}%</strong>
+                                <div class="progress-track">
+                                    <div class="progress-bar overall-bar"
+                                         style="width: {{ [consultant.training_pct, 100] | min }}%;"></div>
+                                </div>
+                            </div>
+                        </td>
+
+                        <td>
+                            <div class="manager-progress">
+                                <strong>{{ consultant.aclh_pct }}%</strong>
+                                <div class="progress-track">
+                                    <div class="progress-bar aclh-bar"
+                                         style="--progress-width: {{ [consultant.aclh_pct, 100] | min }}%;"></div>
+                                </div>
+                            </div>
+                        </td>
+
+                        <td>
+                            <div class="manager-progress">
+                                <strong>{{ consultant.mandatory_pct }}%</strong>
+                                <div class="progress-track">
+                                    <div class="progress-bar mandatory-bar"
+                                         style="width: {{ [consultant.mandatory_pct, 100] | min }}%;"></div>
+                                </div>
+                            </div>
+                        </td>
+
+                        <td>
+                            {% if consultant.status == "Completed" %}
+                                <span class="status status-done">Completed</span>
+                            {% elif consultant.status == "In Progress" %}
+                                <span class="status status-assigned">In Progress</span>
+                            {% else %}
+                                <span class="status status-na">{{ consultant.status }}</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <a href="{{ url_for('manager_consultant_details', email=consultant.email) }}"
+                               class="manager-details-btn">
+                                <i class="fa-solid fa-eye"></i>
+                                View Details
+                            </a>
+                        </td>
+
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <p class="mgr-empty" id="mgrEmpty">Aucun collaborateur ne correspond à votre recherche.</p>
+
+    </section>
+
+    {% endif %}
+
+</main>
+</div>
+
+<script>
+    let currentStatus = "all";
+
+    function applyFilters() {
+        const query = document.getElementById("tableSearch").value
+            .trim()
+            .toLowerCase();
+
+        let visible = 0;
+
+        document.querySelectorAll(".manager-table tbody tr").forEach(row => {
+            const rowText = row.textContent
+                .toLowerCase()
+                .replace(/\s+/g, " ")
+                .trim();
+
+            const matchText = rowText.includes(query);
+            const matchStatus = currentStatus === "all"
+                || row.dataset.status === currentStatus;
+
+            const show = matchText && matchStatus;
+            row.style.display = show ? "" : "none";
+            if (show) visible++;
+        });
+
+        const empty = document.getElementById("mgrEmpty");
+        if (empty) empty.classList.toggle("show", visible === 0);
+    }
+
+    function filterTable() {
+        applyFilters();
+    }
+
+    function setStatus(button, status) {
+        currentStatus = status;
+        document.querySelectorAll(".mgr-chip").forEach(chip => chip.classList.remove("active"));
+        button.classList.add("active");
+        applyFilters();
+    }
+</script>
+
+</body>
+</html>

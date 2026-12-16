@@ -17,6 +17,7 @@ from pptx.util import Inches, Pt
 from pptx.dml.color import RGBColor
 from pptx.enum.text import PP_ALIGN
 from io import BytesIO
+from functools import lru_cache
 
 import tempfile
 import pythoncom
@@ -25,8 +26,36 @@ import win32com.client
 import hashlib
 import json
 import threading
+import time
+
+from flask import (
+    Flask,
+    render_template,
+    request,
+    jsonify,
+    send_file,
+    abort,
+    session,
+    redirect,
+    url_for
+)
+
+from people_manager import (
+    chercher_consultants_manager,
+    est_people_manager
+)
+
+from functools import wraps
+import os
 
 app = Flask(__name__)
+
+app.secret_key = os.environ["FLASK_SECRET_KEY"]
+
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax"
+)
 
 SHAREPOINT_FOLDER = Path(
     r"C:\Users\taelgair\Capgemini\Individual Training Plan - Individual training plan"
@@ -52,101 +81,112 @@ FEUILLE_BASE = "Data Base 1"
 
 NOM_COLONNE_EMAIL = "email"
 
+@app.before_request
+def verifier_session():
+
+    if request.endpoint == "static":
+        return
+
+    if session.get("email"):
+        return
+
+@app.route("/home")
+def home():
+
+    if not session.get("email"):
+        abort(401, description="Identité SSO requise")
+
+    if session.get("role") == "manager":
+        return redirect(
+            url_for("manager_dashboard")
+        )
+
+    return redirect(
+        url_for("index")
+    )
+
 @app.route("/", methods=["GET", "POST"])
 def index():
 
     employee = None
-    total = 0
-    done = 0
-    assigned = 0
-    na = 0
-    pct = 0
-    aclh_pct = 0
-    done_pct = 0
-    mandatory_total = 0
-    mandatory_done = 0
+    total = done = assigned = na = pct = aclh_pct = done_pct = 0
+    mandatory_total = mandatory_done = 0
+
+    is_manager = False
+    manager_email = None
 
     if request.method == "POST":
 
         email = request.form["email"].strip().lower()
 
-        TRAINING_INFO.update(
-            charger_expertise_info()
+        if not EMAIL_RE.fullmatch(email):
+            abort(400, description="Email invalide")
+
+        is_manager = est_people_manager(email)
+
+        manager_email = email if is_manager else None
+
+        print(
+            f"Email : {email} | "
+            f"Rôle détecté : {'manager' if is_manager else 'consultant'}",
+            flush=True
         )
 
-        enregistrements = charger(FICHIER)
-        
-        employee = next(
-            (
-                e
-                for e in enregistrements
-                if e["email"] == email
-            ),
-            None,
-        )
+        consultants = obtenir_consultants()
+
+        employee = consultants.get(email)
 
         if employee:
 
-            # 1. Nombre de formations Done
             done = sum(
-                1
-                for f in employee["formations"]
-                if f["Status"].strip().upper() == "DONE"
+                1 for f in employee["formations"]
+                if texte(f["Status"]).upper() == "DONE"
             )
 
-            # 2. Nombre de formations Assigned
             assigned = sum(
-                1
-                for f in employee["formations"]
-                if f["Status"].strip().upper() == "ASSIGNED"
+                1 for f in employee["formations"]
+                if texte(f["Status"]).upper() == "ASSIGNED"
             )
 
-            # 3. Nombre de formations NA
             na = sum(
-                1
-                for f in employee["formations"]
-                if f["Status"].strip().upper() == "NA"
+                1 for f in employee["formations"]
+                if texte(f["Status"]).upper() == "NA"
             )
 
-            # 4. Total Trainings Items = Done + Assigned
-            # Les formations NA sont exclues
             total = done + assigned
 
-            # 5. Progression globale
             pct = pourcentage(done, total)
 
-            # 6. Mandatory Training
             compliance_formations = [
                 f for f in employee["formations"]
                 if normaliser(f["Skills Dimension"])
-                == normaliser("Personal Effectiveness - Compliance Trainings")
+                == normaliser(
+                    "Personal Effectiveness - Compliance Trainings"
+                )
             ]
-            mandatory_total = len(compliance_formations)
-            mandatory_done = sum(
-                1
-                for f in compliance_formations
-                if texte(f["Status"]).strip().upper() == "DONE"
-            )
-            done_pct = round(
-                (mandatory_done / mandatory_total) * 100,
-                1
-            ) if mandatory_total > 0 else 0
 
-            # 7. ACLH Progression
+            mandatory_total = len(compliance_formations)
+
+            mandatory_done = sum(
+                1 for f in compliance_formations
+                if texte(f["Status"]).upper() == "DONE"
+            )
+
+            done_pct = (
+                round(mandatory_done / mandatory_total * 100, 1)
+                if mandatory_total > 0 else 0
+            )
+
             aclh_actual = nombre(employee["aclh_actual"])
             aclh_target = nombre(employee["aclh_target_export"])
 
-            if (
-                aclh_actual is not None
+            aclh_pct = (
+                round(aclh_actual / aclh_target * 100, 1)
+                if aclh_actual is not None
                 and aclh_target is not None
                 and aclh_target > 0
-            ):
-                aclh_pct = round(
-                    (aclh_actual / aclh_target) * 100,
-                    1
-                )
-            else:
-                aclh_pct = 0
+                else 0
+            )
 
     return render_template(
         "index.html",
@@ -159,8 +199,107 @@ def index():
         aclh_pct=aclh_pct,
         done_pct=done_pct,
         mandatory_total=mandatory_total,
-        mandatory_done=mandatory_done
+        mandatory_done=mandatory_done,
+        is_manager=is_manager,
+        manager_email=manager_email
     )
+
+def definir_session_utilisateur(email_authentifie):
+
+    email = email_authentifie.strip().lower()
+
+    role = (
+        "manager"
+        if est_people_manager(email)
+        else "consultant"
+    )
+
+    session.clear()
+
+    session["email"] = email
+    session["role"] = role
+
+
+def manager_required(f):
+
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+
+        if not session.get("email"):
+            print(
+                "ERREUR 401 : Manager non authentifié",
+                flush=True
+            )
+            abort(401, description="Connexion requise")
+
+        if session.get("role") != "manager":
+            print(
+                "ERREUR 403 : Rôle Manager requis",
+                flush=True
+            )
+            abort(403)
+
+        return f(*args, **kwargs)
+
+    return decorated_function
+
+
+@app.route("/manager/consultant/<path:email>")
+@manager_required
+def manager_consultant_details(email):
+
+    email = email.strip().lower()
+
+    if not EMAIL_RE.fullmatch(email):
+        abort(400)
+
+    email_manager = session["email"]
+
+    consultants_manager = chercher_consultants_manager(
+        email_manager
+    )
+
+    emails_autorises = {
+        texte(c.get("email")).lower()
+        for c in consultants_manager
+    }
+
+    if email not in emails_autorises:
+        abort(403, description="Consultant non autorisé")
+
+    employee = obtenir_consultants().get(email)
+
+    if employee is None:
+        abort(404, description="Consultant introuvable")
+
+    stats = calculer_progressions(employee)
+
+    na = sum(
+        1
+        for f in employee["formations"]
+        if texte(f["Status"]).upper() == "NA"
+    )
+
+    print(
+        f"Consultant sélectionné : {email}",
+        flush=True
+    )
+
+    return render_template(
+        "consultant_details.html",
+        employee=employee,
+        total=stats["total"],
+        done=stats["done"],
+        assigned=stats["assigned"],
+        na=na,
+        pct=stats["training_pct"],
+        aclh_pct=stats["aclh_pct"],
+        done_pct=stats["mandatory_pct"],
+        mandatory_total=stats["mandatory_total"],
+        mandatory_done=stats["mandatory_done"],
+        consultation_manager=True
+    )
+
 
 def charger_durations():
     wb = load_workbook(FICHIER_DURATION, data_only=True)
@@ -271,8 +410,8 @@ def charger_aclh():
 
         ggid = str(row[0]).strip() if row[0] else ""
 
-        aclh_target = row[3]   # colonne D
-        aclh_actual = row[4]   # colonne E
+        aclh_target = row[3]   
+        aclh_actual = row[4]   
 
         if ggid:
 
@@ -382,10 +521,9 @@ def charger(chemin: Path) -> list[dict]:
     wb = load_workbook(
         chemin,
         data_only=True,
-        read_only=True,
-        keep_vba=True,
+        read_only=True
     )
-
+    
     try:
 
         if FEUILLE_BASE not in wb.sheetnames:
@@ -684,12 +822,14 @@ def add_item():
         return jsonify(success=False, message="Email invalide"), 400
 
     if not training or not skills_dimension:
+        charger_plan_cache.cache_clear()
         return jsonify(
             success=False,
             message="Training et Skills Dimension sont obligatoires"
         ), 400
 
     if not FICHIER.is_file() or not FICHIER_EXPERTISE.is_file():
+        charger_plan_cache.cache_clear()
         return jsonify(
             success=False,
             message="Un fichier Excel est introuvable"
@@ -699,9 +839,6 @@ def add_item():
     wb_expertise = None
 
     try:
-        # =====================================
-        # 1. INDIVIDUAL TRAINING PLAN
-        # =====================================
 
         wb_plan = load_workbook(FICHIER, keep_vba=True)
         ws = wb_plan[FEUILLE_BASE]
@@ -733,17 +870,14 @@ def add_item():
         )
 
         if ligne_consultant is None:
+            charger_plan_cache.cache_clear()
             return jsonify(
                 success=False,
                 message="Consultant introuvable"
             ), 404
 
-        # =====================================
-        # 2. CHERCHER OU CRÉER LA FORMATION
-        # =====================================
-
         LIGNE_FORMATIONS = 2
-        COLONNE_EXPERTISE = 42  # AP
+        COLONNE_EXPERTISE = 42  
 
         col_training = next(
             (
@@ -850,6 +984,7 @@ def add_item():
             f"Statut : {status}",
             flush=True
         )
+        charger_plan_cache.cache_clear()
 
         return jsonify(
             success=True,
@@ -860,6 +995,8 @@ def add_item():
         )
 
     except PermissionError:
+        charger_plan_cache.cache_clear()
+
         return jsonify(
             success=False,
             message="Impossible de modifier les fichiers Excel. Fermez-les."
@@ -867,6 +1004,7 @@ def add_item():
 
     except Exception:
         app.logger.exception("Erreur Add Item")
+        charger_plan_cache.cache_clear()
 
         return jsonify(
             success=False,
@@ -918,11 +1056,6 @@ def charger_expertise_info():
             values_only=True
         ):
 
-            # A : Skills Dimension
-            # B : Training
-            # C : Link
-            # D : Duration
-
             training = texte(row[1])
             link = row[2]
             duration = row[3]
@@ -943,19 +1076,14 @@ def charger_expertise_info():
     finally:
         wb.close()
 
-# Charger les formations standards
 TRAINING_INFO = charger_durations()
 
-# Charger les formations Expertise & Development
 EXPERTISE_INFO = charger_expertise_info()
 
-# Fusionner Duration et Link
 TRAINING_INFO.update(EXPERTISE_INFO)
 
-# Charger les données ACLH
 ACLH_INFO = charger_aclh()
 
-# Charger les Skills Dimensions
 SKILLS_INFO = charger_skills_dimension()
 
 def pourcentage(partie, total) -> int:
@@ -1027,9 +1155,7 @@ def download_ppt():
     if not EMAIL_RE.fullmatch(email):
         abort(400)
 
-    enregistrements = charger(FICHIER)
-    employee = next((e for e in enregistrements if e["email"] == email), None)
-
+    employee = obtenir_consultants().get(email)
     if employee is None:
         abort(404)
 
@@ -1054,15 +1180,12 @@ def convertir_ppt_pdf(fichier_ppt):
             chemin_ppt = Path(dossier) / "training_plan.pptx"
             chemin_pdf = Path(dossier) / "training_plan.pdf"
 
-            # Enregistrer le PPT temporairement
             chemin_ppt.write_bytes(fichier_ppt.getvalue())
 
-            # Démarrer PowerPoint
             powerpoint = win32com.client.DispatchEx(
                 "PowerPoint.Application"
             )
 
-            # Ouvrir le PowerPoint
             presentation = powerpoint.Presentations.Open(
                 str(chemin_ppt.resolve()),
                 ReadOnly=True,
@@ -1070,14 +1193,11 @@ def convertir_ppt_pdf(fichier_ppt):
                 WithWindow=False
             )
 
-            # Convertir en PDF
-            # 32 = format PDF
             presentation.SaveAs(
                 str(chemin_pdf.resolve()),
                 32
             )
 
-            # Vérifier le résultat
             if not chemin_pdf.exists():
                 raise RuntimeError(
                     "Le fichier PDF n'a pas été généré."
@@ -1096,6 +1216,7 @@ def convertir_ppt_pdf(fichier_ppt):
                     powerpoint.Quit()
             finally:
                 pythoncom.CoUninitialize()
+
 @app.route("/download-pdf")
 def download_pdf():
 
@@ -1104,32 +1225,271 @@ def download_pdf():
     if not EMAIL_RE.fullmatch(email):
         abort(400)
 
-    # Récupérer les données du consultant
-    enregistrements = charger(FICHIER)
-
-    employee = next(
-        (
-            e for e in enregistrements
-            if e["email"] == email
-        ),
-        None
-    )
+    employee = obtenir_consultants().get(email)
 
     if employee is None:
         abort(404)
 
-    # Générer le PowerPoint
     fichier_ppt = generer_ppt(employee)
 
-    # Convertir en PDF
     fichier_pdf = convertir_ppt_pdf(fichier_ppt)
 
-    # Télécharger le PDF
     return send_file(
         fichier_pdf,
         as_attachment=True,
         download_name=f"Individual_Training_Plan_{employee['ggid']}.pdf",
         mimetype="application/pdf"
+    )
+
+
+def login_required(f):
+
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+
+        if "email" not in session:
+            return redirect(url_for("login"))
+
+        return f(*args, **kwargs)
+
+    return decorated_function
+
+
+
+def calculer_progressions(employee):
+
+    formations = employee["formations"]
+
+    done = sum(
+        1 for f in formations
+        if texte(f["Status"]).upper() == "DONE"
+    )
+
+    assigned = sum(
+        1 for f in formations
+        if texte(f["Status"]).upper() == "ASSIGNED"
+    )
+
+    total = done + assigned
+
+    training_pct = (
+        round(done / total * 100, 1)
+        if total > 0 else 0
+    )
+
+    aclh_actual = nombre(employee["aclh_actual"])
+    aclh_target = nombre(employee["aclh_target_export"])
+
+    aclh_pct = (
+        round(aclh_actual / aclh_target * 100, 1)
+        if aclh_actual is not None
+        and aclh_target is not None
+        and aclh_target > 0
+        else 0
+    )
+
+    compliance = [
+        f for f in formations
+        if normaliser(f["Skills Dimension"])
+        == normaliser("Personal Effectiveness - Compliance Trainings")
+    ]
+
+    mandatory_total = len(compliance)
+
+    mandatory_done = sum(
+        1 for f in compliance
+        if texte(f["Status"]).upper() == "DONE"
+    )
+
+    mandatory_pct = (
+        round(mandatory_done / mandatory_total * 100, 1)
+        if mandatory_total > 0 else 0
+    )
+
+    if total == 0:
+        status = "No Trainings"
+
+    elif done == total:
+        status = "Completed"
+
+    elif done > 0:
+        status = "In Progress"
+
+    else:
+        status = "Not Started"
+
+    return {
+        "total": total,
+        "done": done,
+        "assigned": assigned,
+        "training_pct": training_pct,
+        "aclh_pct": aclh_pct,
+        "mandatory_pct": mandatory_pct,
+        "mandatory_done": mandatory_done,
+        "mandatory_total": mandatory_total,
+        "status": status
+    }
+
+def afficher_details_consultant(employee):
+
+    stats = calculer_progressions(employee)
+
+    na = sum(
+        1
+        for f in employee["formations"]
+        if texte(f["Status"]).strip().upper() == "NA"
+    )
+
+    return render_template(
+        "index.html",
+        employee=employee,
+        total=stats["total"],
+        done=stats["done"],
+        assigned=stats["assigned"],
+        na=na,
+        pct=stats["training_pct"],
+        aclh_pct=stats["aclh_pct"],
+        done_pct=stats["mandatory_pct"],
+        mandatory_total=stats["mandatory_total"],
+        mandatory_done=stats["mandatory_done"],
+        consultation_manager=True
+    )
+
+
+    
+@app.route("/manager-preview")
+def manager_preview():
+    email_manager = request.args.get("email", "").strip().lower()
+
+    if not EMAIL_RE.fullmatch(email_manager):
+        abort(400)
+
+    if email_manager != session["email"]:
+        abort(403, description="Accès refusé")
+
+    consultants_mapping = chercher_consultants_manager(email_manager)
+
+    training_par_email = obtenir_consultants()
+    manager_info = training_par_email.get(email_manager)
+
+    resultats = []
+
+    for consultant in consultants_mapping:
+
+        email = texte(
+            consultant.get("email")
+        ).lower()
+
+        employee = training_par_email.get(email)
+
+        if employee is None:
+            continue
+
+        stats = calculer_progressions(employee)
+
+        resultats.append({
+
+            "ggid": consultant["ggid"],
+            "name": consultant["name"],
+            "email": email,
+
+            "training_pct": stats["training_pct"],
+            "aclh_pct": stats["aclh_pct"],
+            "mandatory_pct": stats["mandatory_pct"],
+
+            "total": stats["total"],
+            "done": stats["done"],
+            "assigned": stats["assigned"],
+
+            "status": stats["status"]
+        })
+
+    return render_template(
+        "manager_dashboard.html",
+        consultants=resultats,
+        email_manager=email_manager,
+        manager_info=manager_info
+    )
+
+@lru_cache(maxsize=2)
+def charger_plan_cache(
+    modification_plan,
+    modification_expertise
+):
+
+    print(
+        "Chargement des données Excel...",
+        flush=True
+    )
+
+    TRAINING_INFO.update(
+        charger_expertise_info()
+    )
+
+    SKILLS_INFO.update(
+        charger_skills_dimension()
+    )
+
+    enregistrements = charger(FICHIER)
+
+    return {
+        e["email"].strip().lower(): e
+        for e in enregistrements
+    }
+
+
+def obtenir_consultants():
+
+    debut = time.perf_counter()
+
+    modification_plan = FICHIER.stat().st_mtime_ns
+    modification_expertise = FICHIER_EXPERTISE.stat().st_mtime_ns
+
+    consultants = charger_plan_cache(
+        modification_plan,
+        modification_expertise
+    )
+
+    print(
+        f"Temps récupération consultants : "
+        f"{time.perf_counter() - debut:.2f}s",
+        flush=True
+    )
+
+    return consultants
+
+@app.route("/manager/my-details")
+@manager_required
+def manager_my_details():
+
+    email_manager = session["email"]
+
+    employee = obtenir_consultants().get(email_manager)
+
+    if employee is None:
+        abort(404, description="Manager introuvable")
+
+    stats = calculer_progressions(employee)
+
+    na = sum(
+        1
+        for f in employee["formations"]
+        if texte(f["Status"]).upper() == "NA"
+    )
+
+    return render_template(
+        "consultant_details.html",
+        employee=employee,
+        total=stats["total"],
+        done=stats["done"],
+        assigned=stats["assigned"],
+        na=na,
+        pct=stats["training_pct"],
+        aclh_pct=stats["aclh_pct"],
+        done_pct=stats["mandatory_pct"],
+        mandatory_total=stats["mandatory_total"],
+        mandatory_done=stats["mandatory_done"],
+        consultation_manager=True
     )
 
 if __name__ == "__main__":

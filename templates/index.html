@@ -16,57 +16,13 @@
 
 <body>
 
-    <header class="topbar">
-        <div class="topbar-inner">
-
-            <img
-                src="{{ url_for('static', filename='logo/logo_capgemini.png') }}"
-                alt="Capgemini">
-
-        </div>
-    </header>
-
-    <section class="hero">
-
-        <div class="hero-inner">
-
-            <div class="app-name-hero">
-                Individual Training Plan
-            </div>
-
-            <div class="app-sub-hero">
-                Learning & Development
-            </div>
-
-        </div>
-
-    </section>
-
+    {% include 'header.html' %}
     <main class="container">
-
-        <!-- Recherche -->
-        <div class="card search">
-            <form method="POST">
-                <div class="input-wrap">
-                    <i class="fa-solid fa-envelope"></i>
-                    <input
-                        type="email"
-                        name="email"
-                        placeholder="email@capgemini.com"
-                        required>
-                </div>
-                <button type="submit" class="btn">
-                    <i class="fa-solid fa-magnifying-glass"></i>
-                    Rechercher
-                </button>
-            </form>
-        </div>
 
         {% if employee %}
 
             {% set pct = (((done / total) * 100) | round | int) if total else 0 %}
 
-            <!-- Profil -->
             <div class="card">
                 <div class="profile-head">
                     <div class="avatar">
@@ -80,6 +36,17 @@
                         <i class="fa-solid fa-layer-group"></i>
                         Grade {{ employee.grade }}
                     </span>
+                    {% if is_manager and employee %}
+
+                    <a href="{{ url_for('manager_preview', email=manager_email) }}"
+                    class="manager-details-btn">
+
+                        <i class="fa-solid fa-users"></i>
+                        My Team
+
+                    </a>
+
+                    {% endif %}
                 </div>
 
                 <dl class="info-grid">
@@ -103,7 +70,6 @@
                 </dl>
             </div>
 
-            <!-- KPI -->
             <div class="kpis">
                 <div class="card kpi kpi-total">
                     <div class="kpi-icon"><i class="fa-solid fa-book-open"></i></div>
@@ -128,10 +94,8 @@
                 </div>
             </div>
 
-            <!-- Progression -->
             <div class="card progress-card progress-dashboard">
 
-                <!-- Overall Progress -->
                 <div class="progress-item">
                     <div class="progress-info">
                         <div>
@@ -150,14 +114,13 @@
                     </div>
                 </div>
 
-                <!-- ACLH Progress -->
                 <div class="progress-item">
                     <div class="progress-info">
                         <div>
                             <span class="progress-label">ACLH Progress</span>
                             <p class="progress-description">
                                 {{ "%.1f"|format(employee.aclh_actual|float) }} /
-                                    {{ "%.1f"|format(employee.aclh_target_export|float) }} hoursd
+                                    {{ "%.1f"|format(employee.aclh_target_export|float) }} hours
                             </p>
                         </div>
 
@@ -176,7 +139,6 @@
                     </div>
                 </div>
 
-                <!-- Mandatory Training -->
                 <div class="progress-item">
                     <div class="progress-info">
                         <div>
@@ -199,7 +161,7 @@
                 </div>
 
             </div>
-            <!-- Tableau -->
+
             <div class="card">
                 <div class="card-title card-title-bar">
                     <div class="title-left">
@@ -229,13 +191,11 @@
                         </button>
                             {% if employee %}
 
-                                <!-- Export PPT -->
                                 <a href="{{ url_for('download_ppt', email=employee.email) }}"
                                 class="btn-download-ppt btn-ppt">
                                     ⬇ Export PPT
                                 </a>
 
-                                <!-- Export PDF -->
                                 <a href="{{ url_for('download_pdf', email=employee.email) }}"
                                 class="btn-download-ppt btn-pdf">
                                     ⬇ Export PDF
@@ -299,7 +259,6 @@
 
         {% else %}
 
-            <!-- État vide -->
             <div class="card empty">
                 <i class="fa-solid fa-user-magnifying-glass"></i>
                 <h3>Aucun collaborateur sélectionné</h3>
@@ -429,164 +388,161 @@
     </div>
 
 <script>
-function openAddItemModal(){
+    function openAddItemModal(){
 
-    document
-        .getElementById("addItemModal")
-        .classList.add("show");
-}
+        document
+            .getElementById("addItemModal")
+            .classList.add("show");
+    }
 
-function closeAddItemModal(){
+    function closeAddItemModal(){
 
-    document
-        .getElementById("addItemModal")
-        .classList.remove("show");
-}
+        document
+            .getElementById("addItemModal")
+            .classList.remove("show");
+    }
 
-function filterTable(){
+    function filterTable(){
 
-    const filter =
-        document.getElementById("tableSearch")
-        .value
-        .trim()
-        .toLowerCase();
+        const filter =
+            document.getElementById("tableSearch")
+            .value
+            .trim()
+            .toLowerCase();
 
-    const rows =
-        document.querySelectorAll("tbody tr");
+        const rows =
+            document.querySelectorAll("tbody tr");
 
-    rows.forEach(row => {
+        rows.forEach(row => {
 
-        const rowText =
-            row.innerText.toLowerCase();
+            const rowText =
+                row.innerText.toLowerCase();
 
-        const status =
-            row.querySelector(".status")
-                .innerText
-                .trim()
-                .toLowerCase();
+            const status =
+                row.querySelector(".status")
+                    .innerText
+                    .trim()
+                    .toLowerCase();
 
-        let match = false;
+            let match = false;
 
-        if (
-            filter === "done" ||
-            filter === "assigned" ||
-            filter === "na"
-        ){
+            if (
+                filter === "done" ||
+                filter === "assigned" ||
+                filter === "na"
+            ){
 
-            match = status === filter;
+                match = status === filter;
 
-        }else{
+            }else{
 
-            match = rowText.includes(filter);
+                match = rowText.includes(filter);
 
-        }
+            }
 
-        row.style.display =
-            match ? "" : "none";
-
-    });
-
-}
-document.getElementById("addItemForm").addEventListener(
-    "submit",
-    ajouterFormation
-);
-
-async function ajouterFormation(event) {
-
-    event.preventDefault();
-
-    const errorElement =
-        document.getElementById("addItemError");
-
-    const saveButton =
-        document.querySelector("#addItemForm .btn-primary");
-
-    errorElement.textContent = "";
-
-    const data = {
-
-        email:
-            document.getElementById("email").value,
-
-        skills_dimension:
-            document.getElementById("skills_dimension").value.trim(),
-
-        training:
-            document.getElementById("training").value.trim(),
-
-        target:
-            document.getElementById("target").value.trim(),
-
-        duration:
-            document.getElementById("duration").value.trim(),
-
-        link:
-            document.getElementById("link").value.trim(),
-
-        status:
-            document.getElementById("status").value
-
-    };
-
-    console.log("Données Add Item :", data);
-
-    saveButton.disabled = true;
-
-    try {
-
-        const response = await fetch("/add-item", {
-
-            method: "POST",
-
-            headers: {
-                "Content-Type": "application/json"
-            },
-
-            body: JSON.stringify(data)
+            row.style.display =
+                match ? "" : "none";
 
         });
 
-        const result = await response.json();
+    }
+    document.getElementById("addItemForm").addEventListener(
+        "submit",
+        ajouterFormation
+    );
 
-        console.log("Réponse Flask :", result);
+    async function ajouterFormation(event) {
 
-        if (response.ok && result.success) {
+        event.preventDefault();
 
-            // Relancer la recherche du consultant
-            // pour afficher la nouvelle formation.
+        const errorElement =
+            document.getElementById("addItemError");
 
-            const searchForm =
-                document.querySelector(".search form");
+        const saveButton =
+            document.querySelector("#addItemForm .btn-primary");
 
-            const searchInput =
-                searchForm.querySelector('input[name="email"]');
+        errorElement.textContent = "";
 
-            searchInput.value = data.email;
+        const data = {
 
-            searchForm.submit();
+            email:
+                document.getElementById("email").value,
 
-        } else {
+            skills_dimension:
+                document.getElementById("skills_dimension").value.trim(),
+
+            training:
+                document.getElementById("training").value.trim(),
+
+            target:
+                document.getElementById("target").value.trim(),
+
+            duration:
+                document.getElementById("duration").value.trim(),
+
+            link:
+                document.getElementById("link").value.trim(),
+
+            status:
+                document.getElementById("status").value
+
+        };
+
+        console.log("Données Add Item :", data);
+
+        saveButton.disabled = true;
+
+        try {
+
+            const response = await fetch("/add-item", {
+
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify(data)
+
+            });
+
+            const result = await response.json();
+
+            console.log("Réponse Flask :", result);
+
+            if (response.ok && result.success) {
+
+                const searchForm =
+                    document.querySelector(".search form");
+
+                const searchInput =
+                    searchForm.querySelector('input[name="email"]');
+
+                searchInput.value = data.email;
+
+                searchForm.submit();
+
+            } else {
+
+                errorElement.textContent =
+                    result.message || "Erreur d'enregistrement.";
+
+            }
+
+        } catch (error) {
+
+            console.error("Erreur Add Item :", error);
 
             errorElement.textContent =
-                result.message || "Erreur d'enregistrement.";
+                "Impossible de communiquer avec le serveur.";
+
+        } finally {
+
+            saveButton.disabled = false;
 
         }
 
-    } catch (error) {
-
-        console.error("Erreur Add Item :", error);
-
-        errorElement.textContent =
-            "Impossible de communiquer avec le serveur.";
-
-    } finally {
-
-        saveButton.disabled = false;
-
     }
-
-}
 
 </script>
 

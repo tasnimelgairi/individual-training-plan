@@ -1,0 +1,43 @@
+<header class="topbar">
+    <div class="topbar-inner">
+        <img
+            src="{{ url_for('static', filename='logo/logo_capgemini.png') }}"
+            alt="Capgemini">
+    </div>
+</header>
+
+<section class="hero">
+    <div class="hero-inner">
+
+        <div class="app-name-hero">
+            Individual Training Plan
+        </div>
+
+        <div class="app-sub-hero">
+            Learning & Development
+        </div>
+
+        <div class="card search header-search">
+            <form method="POST" action="{{ url_for('index') }}">
+
+                <div class="input-wrap">
+                    <i class="fa-solid fa-envelope"></i>
+
+                    <input
+                        type="email"
+                        name="email"
+                        placeholder="email@capgemini.com"
+                        value="{{ employee.email if employee is defined and employee else (email_manager if email_manager is defined else '') }}"
+                        required>
+                </div>
+
+                <button type="submit" class="btn">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    Rechercher
+                </button>
+
+            </form>
+        </div>
+
+    </div>
+</section>

@@ -1,0 +1,562 @@
+{% set consultation_manager = true %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Individual Training Plan · Capgemini</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+</head>
+
+<body>
+
+    {% include 'header.html' %}
+    {% if consultation_manager %}
+
+    <div class="manager-back-container">
+
+        <a href="{{ url_for('manager_preview', email=session.get('email')) }}"
+        class="manager-back-btn">
+
+            <i class="fa-solid fa-arrow-left"></i>
+            Back to My Team
+
+        </a>
+
+    </div>
+
+    {% endif %}
+
+
+    <main class="container">
+
+        {% if employee %}
+
+            {% set pct = (((done / total) * 100) | round | int) if total else 0 %}
+
+            <div class="card">
+                <div class="profile-head">
+                    <div class="avatar">
+                        {{ (employee.first_name or '?')[:1] }}{{ (employee.last_name or '')[:1] }}
+                    </div>
+                    <div>
+                        <h2 class="profile-name">{{ employee.first_name }} {{ employee.last_name }}</h2>
+                        <p class="profile-job">{{ employee.job_title }}</p>
+                    </div>
+                    <span class="chip">
+                        <i class="fa-solid fa-layer-group"></i>
+                        Grade {{ employee.grade }}
+                    </span>
+                </div>
+
+                <dl class="info-grid">
+                    <div>
+                        <dt>GGID</dt>
+                        <dd>{{ employee.ggid }}</dd>
+                    </div>
+                    <div>
+                        <dt>Practice</dt>
+                        <dd>{{ employee.practice }}</dd>
+                    </div>
+                    <div>
+                        <dt>ACLH Target</dt>
+                        <dd>{{ employee.aclh_target_export|round(1) }}</dd>
+                    </div>
+
+                    <div>
+                        <dt>ACLH Actuals</dt>
+                        <dd>{{ employee.aclh_actual|round(1) }}</dd>
+                    </div>
+                </dl>
+            </div>
+
+            <div class="kpis">
+                <div class="card kpi kpi-total">
+                    <div class="kpi-icon"><i class="fa-solid fa-book-open"></i></div>
+                    <div>
+                        <p class="kpi-label">Total Trainings Items</p>
+                        <p class="kpi-value">{{ total }}</p>
+                    </div>
+                </div>
+                <div class="card kpi kpi-done">
+                    <div class="kpi-icon"><i class="fa-solid fa-circle-check"></i></div>
+                    <div>
+                        <p class="kpi-label">Done</p>
+                        <p class="kpi-value">{{ done }}</p>
+                    </div>
+                </div>
+                <div class="card kpi kpi-assigned">
+                    <div class="kpi-icon"><i class="fa-solid fa-clock"></i></div>
+                    <div>
+                        <p class="kpi-label">Assigned</p>
+                        <p class="kpi-value">{{ assigned }}</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card progress-card progress-dashboard">
+
+                <div class="progress-item">
+                    <div class="progress-info">
+                        <div>
+                            <span class="progress-label">Overall Progress</span>
+                            <p class="progress-description">Training completion</p>
+                        </div>
+                        <div class="progress-value">
+                            {{ pct }}%
+                        </div>
+                    </div>
+
+                    <div class="progress-track">
+                        <div class="progress-bar overall-bar"
+                            style="width: {{ [pct, 100] | min }}% !important;">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="progress-item">
+                    <div class="progress-info">
+                        <div>
+                            <span class="progress-label">ACLH Progress</span>
+                            <p class="progress-description">
+                                {{ "%.1f"|format(employee.aclh_actual|float) }} /
+                                    {{ "%.1f"|format(employee.aclh_target_export|float) }} hours
+                            </p>
+                        </div>
+
+                        <div class="progress-value">
+                            {{ aclh_pct }}%
+                            {% if aclh_pct >= 100 %}
+                            <span class="progress-badge">Target achieved</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="progress-track">
+                        <div class="progress-bar aclh-bar"
+                            style="--progress-width: {{ [aclh_pct, 100] | min }}%;">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="progress-item">
+                    <div class="progress-info">
+                        <div>
+                            <span class="progress-label">Mandatory Training Progress</span>
+                            <p class="progress-description">
+                                {{ mandatory_done }} of {{ mandatory_total }} trainings completed
+                            </p>
+                        </div>
+
+                        <div class="progress-value">
+                            {{ done_pct }}%
+                        </div>
+                    </div>
+
+                    <div class="progress-track">
+                        <div class="progress-bar mandatory-bar"
+                            style="width: {{ [done_pct, 100] | min }}%;">
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="card">
+                <div class="card-title card-title-bar">
+                    <div class="title-left">
+                        <i class="fa-solid fa-list-check"></i>
+                        Core Capabilities Building
+                    </div>
+
+                    <div class="table-toolbar">
+
+                        <div class="table-search">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+
+                            <input
+                                type="text"
+                                id="tableSearch"
+                                placeholder="Type here to search... "
+                                onkeyup="filterTable()">
+                        </div>
+
+                        {% if not consultation_manager %}
+
+                        <button
+                            class="add-item-btn"
+                            onclick="openAddItemModal()">
+
+                            <i class="fa-solid fa-plus"></i>
+                            Add Item
+
+                        </button>
+
+                        {% endif %}
+                            {% if employee %}
+
+                                <a href="{{ url_for('download_ppt', email=employee.email) }}"
+                                class="btn-download-ppt btn-ppt">
+                                    ⬇ Export PPT
+                                </a>
+
+                                <a href="{{ url_for('download_pdf', email=employee.email) }}"
+                                class="btn-download-ppt btn-pdf">
+                                    ⬇ Export PDF
+                                </a>
+
+                            {% endif %}
+                    </div>
+
+                </div>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Skills Dimension</th>
+                                <th>Training</th>
+                                <th>Target</th>
+                                <th class="col-num">Duration</th>
+                                <th>Link</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        {% for formation in employee.formations %}
+                            {% set lien = formation["Link if Digital"] %}
+                            {% set statut = (formation["Status"] or "")|lower %}
+                            <tr>
+                                <td class="col-dim">{{ formation["Skills Dimension"] }}</td>
+                                <td class="col-training">{{ formation["Training"] }}</td>
+                                <td class="col-target">{{ formation["Target"] }}</td>
+                                <td class="col-num">{{ formation["Duration"] }}</td>
+                                <td>
+                                    {% if lien and lien|upper != "NA" and lien != "-" %}
+                                        <a href="{{ lien }}" target="_blank" rel="noopener" class="link-btn">
+                                            Open <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                                        </a>
+                                    {% else %}
+                                        <span class="dash">—</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="
+                                        status
+                                        {% if statut == 'done' %}
+                                            status-done
+                                        {% elif statut == 'assigned' %}
+                                            status-assigned
+                                        {% else %}
+                                            status-na
+                                        {% endif %}
+                                    ">
+                                        {{ formation["Status"] }}
+                                    </span>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        {% else %}
+
+            <div class="card empty">
+                <i class="fa-solid fa-user-magnifying-glass"></i>
+                <h3>Aucun collaborateur sélectionné</h3>
+                <p>Saisissez l'adresse email d'un collaborateur pour afficher son plan de formation.</p>
+            </div>
+
+        {% endif %}
+
+    </main>
+
+    <div id="save-indicator">
+        ✓ Saved
+    </div>
+
+    <div class="footer">© Capgemini · Usage interne · Données confidentielles</div>
+    <div
+        id="addItemModal"
+        class="modal-overlay">
+
+        <div class="modal-card">
+
+            <div class="modal-header">
+
+                <h3>Add Training Item</h3>
+
+                <button
+                    class="close-btn"
+                    onclick="closeAddItemModal()">
+
+                    <i class="fa-solid fa-xmark"></i>
+
+                </button>
+
+            </div>
+
+            <form id="addItemForm">
+
+                <input
+                    type="hidden"
+                    id="email"
+                    value="{{ employee.email if employee else '' }}"
+                >
+
+                <div class="form-group">
+                    <label>Skills Dimension</label>
+                    <input
+                        type="text"
+                        id="skills_dimension"
+                        placeholder="Enter skills dimension"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label>Training</label>
+                    <input
+                        type="text"
+                        id="training"
+                        placeholder="Enter training name"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label>Target</label>
+                    <input
+                        type="text"
+                        id="target"
+                        placeholder="Enter target"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label>Duration</label>
+                    <input
+                        type="text"
+                        id="duration"
+                        placeholder="Enter duration"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label>Link</label>
+                    <input
+                        type="url"
+                        id="link"
+                        placeholder="https://example.com/training"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label>Status</label>
+
+                    <select id="status">
+                        <option value="" disabled selected>Select status</option>
+                        <option value="Done">Done</option>
+                        <option value="Assigned">Assigned</option>
+                        <option value="NA">NA</option>
+
+                    </select>
+                </div>
+
+                <div class="modal-actions">
+
+                    <button
+                        type="button"
+                        class="btn-secondary"
+                        onclick="closeAddItemModal()"
+                    >
+                        Cancel
+                    </button>
+
+                    <button
+                        type="submit"
+                        class="btn-primary"
+                    >
+                        Save
+                    </button>
+
+                </div>
+
+                <p id="addItemError" role="alert"></p>
+
+            </form>
+        </div>
+
+    </div>
+
+<script>
+    function openAddItemModal(){
+
+        document
+            .getElementById("addItemModal")
+            .classList.add("show");
+    }
+
+    function closeAddItemModal(){
+
+        document
+            .getElementById("addItemModal")
+            .classList.remove("show");
+    }
+
+    function filterTable(){
+
+        const filter =
+            document.getElementById("tableSearch")
+            .value
+            .trim()
+            .toLowerCase();
+
+        const rows =
+            document.querySelectorAll("tbody tr");
+
+        rows.forEach(row => {
+
+            const rowText =
+                row.innerText.toLowerCase();
+
+            const status =
+                row.querySelector(".status")
+                    .innerText
+                    .trim()
+                    .toLowerCase();
+
+            let match = false;
+
+            if (
+                filter === "done" ||
+                filter === "assigned" ||
+                filter === "na"
+            ){
+
+                match = status === filter;
+
+            }else{
+
+                match = rowText.includes(filter);
+
+            }
+
+            row.style.display =
+                match ? "" : "none";
+
+        });
+
+    }
+    document.getElementById("addItemForm").addEventListener(
+        "submit",
+        ajouterFormation
+    );
+
+    async function ajouterFormation(event) {
+
+        event.preventDefault();
+
+        const errorElement =
+            document.getElementById("addItemError");
+
+        const saveButton =
+            document.querySelector("#addItemForm .btn-primary");
+
+        errorElement.textContent = "";
+
+        const data = {
+
+            email:
+                document.getElementById("email").value,
+
+            skills_dimension:
+                document.getElementById("skills_dimension").value.trim(),
+
+            training:
+                document.getElementById("training").value.trim(),
+
+            target:
+                document.getElementById("target").value.trim(),
+
+            duration:
+                document.getElementById("duration").value.trim(),
+
+            link:
+                document.getElementById("link").value.trim(),
+
+            status:
+                document.getElementById("status").value
+
+        };
+
+        console.log("Données Add Item :", data);
+
+        saveButton.disabled = true;
+
+        try {
+
+            const response = await fetch("/add-item", {
+
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify(data)
+
+            });
+
+            const result = await response.json();
+
+            console.log("Réponse Flask :", result);
+
+            if (response.ok && result.success) {
+
+                const searchForm =
+                    document.querySelector(".search form");
+
+                const searchInput =
+                    searchForm.querySelector('input[name="email"]');
+
+                searchInput.value = data.email;
+
+                searchForm.submit();
+
+            } else {
+
+                errorElement.textContent =
+                    result.message || "Erreur d'enregistrement.";
+
+            }
+
+        } catch (error) {
+
+            console.error("Erreur Add Item :", error);
+
+            errorElement.textContent =
+                "Impossible de communiquer avec le serveur.";
+
+        } finally {
+
+            saveButton.disabled = false;
+
+        }
+
+    }
+
+</script>
+
+
+</body>
+</html>
